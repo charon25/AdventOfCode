@@ -10,3 +10,4 @@ This repo keeps track of all my attempts at the [Advent of Code](https://advento
 | 2023 | Java<br/>(done later)             | 40 / 50 ⭐ |
 | 2024 | Java                              | 46 / 50 ⭐ |
 | 2025 | Java                              | 21 / 24 ⭐ |
+| 2026 | Java                              | 00 / ?? ⭐ |
