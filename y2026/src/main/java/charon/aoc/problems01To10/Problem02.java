@@ -3,6 +3,8 @@ package charon.aoc.problems01To10;
 import charon.aoc.FileUtils;
 import it.unimi.dsi.fastutil.chars.Char2IntOpenHashMap;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.stream.Collectors;
 
 public class Problem02 {
@@ -25,13 +27,11 @@ public class Problem02 {
 		System.out.println(getTotalDistance(program));
 
 		// Part 2
-		final String bestProgram = program.chars().mapToObj(n -> (char) n).sorted((c1, c2) -> {
-			final int n1 = ENCODING.get((char) c1);
-			final int n2 = ENCODING.get((char) c2);
-			if (n1 == 0) return n2 == 0 ? 0 : -1;
-			if (n2 == 0) return 1;
-			return -Integer.compare(n1, n2);
-		}).map(String::valueOf).collect(Collectors.joining());
+		final String bestProgram = program.chars()
+				.mapToObj(n -> (char) n)
+				.sorted(Comparator.comparingInt(c -> -Math.floorMod(ENCODING.get((char) c) - 1, 6)))
+				.map(String::valueOf)
+				.collect(Collectors.joining());
 		System.out.println(getTotalDistance(bestProgram));
 	}
 
