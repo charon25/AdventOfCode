@@ -42,6 +42,17 @@ public final class StringUtils {
 		return string.charAt(string.length() - 1);
 	}
 
+	public static String array2DToString(final int[][] array) {
+		final StringBuilder sb = new StringBuilder();
+		for (final int[] row : array) {
+			for (final int v : row) {
+				sb.append(v).append(' ');
+			}
+			sb.append('\n');
+		}
+		return sb.toString();
+	}
+
 
 	@FunctionalInterface
 	public interface CharConsumer {
