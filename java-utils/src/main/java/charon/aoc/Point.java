@@ -147,4 +147,8 @@ public class Point {
 	public String toString() {
 		return "(" + m_x + ", " + m_y + ')';
 	}
+
+	public String toCompactString() {
+		return m_x + "," + m_y;
+	}
 }

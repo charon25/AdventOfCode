@@ -73,7 +73,7 @@ public class Problem06 {
 		final Point offset = findOffset(p1, TARGET_P1, rotation, graph.m_size);
 
 		final Point orientedTarget = rotation.rotate(pTarget, graph.m_size).add(offset);
-		System.out.printf("%d,%d%n", orientedTarget.getX(), orientedTarget.getY());
+		System.out.println(orientedTarget.toCompactString());
 	}
 
 	@NotNull
