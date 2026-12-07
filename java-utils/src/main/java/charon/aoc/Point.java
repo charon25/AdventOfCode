@@ -49,6 +49,10 @@ public class Point {
 		return new Point(m_x + other.m_x, m_y + other.m_y);
 	}
 
+	public Point add(final int x, final int y) {
+		return new Point(m_x + x, m_y + y);
+	}
+
 	public Point times(final int scale) {
 		return new Point(m_x * scale, m_y * scale);
 	}
