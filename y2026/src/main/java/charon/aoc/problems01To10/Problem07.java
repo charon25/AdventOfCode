@@ -106,6 +106,9 @@ public class Problem07 {
 
 		// Part 2
 		final Point xPosition = solvePart2(coordinates, translations, midPoints);
+		if (!xPosition.equals(new Point(10292, 14807))) {
+			throw new IllegalStateException("");
+		}
 		System.out.println(xPosition.toCompactString());
 	}
 
@@ -141,8 +144,6 @@ public class Problem07 {
 	private static Point solvePart2(final Map<String, Point> coordinates, final Map<String, ArrayList<Translation>> translations,
 									final Map<String, ArrayList<MidPoint>> midPoints) {
 		final Function<String, ArrayList<XYEquation>> listCreator = _ -> new ArrayList<>(6);
-
-		HashMap<String, Point> knownLocations = new HashMap<>(coordinates);
 
 		final HashSet<XYEquation> equations = new HashSet<>(translations.size() + midPoints.size());
 		final Map<String, ArrayList<XYEquation>> equationsMap = new HashMap<>(translations.size() + midPoints.size());
@@ -191,61 +192,7 @@ public class Problem07 {
 			equations.add(equation);
 		}));
 
-		coordinates.forEach((location, point) -> {
-//			equations.add(new XYEquation(location, point));
-		});
-
-		while (true) {
-			final Iterator<Map.Entry<String, Point>> it = knownLocations.entrySet().iterator();
-			final HashMap<String, Point> newKnownLocations = new HashMap<>();
-			while (it.hasNext()) {
-				final Map.Entry<String, Point> e = it.next();
-				final String location = e.getKey();
-				final Point position = e.getValue();
-
-				final ArrayList<XYEquation> locationEquations = equationsMap.remove(location);
-				if (locationEquations == null) {
-					it.remove();
-					continue;
-				}
-
-				for (final XYEquation equation : locationEquations) {
-					equation.reduce(location, position);
-					if (equation.isSolved()) {
-						final String l = equation.getKnownLocation();
-						newKnownLocations.put(l, equation.getValue());
-						equationsMap.get(l).remove(equation);
-						equations.remove(equation);
-					}
-				}
-			}
-
-			knownLocations = newKnownLocations;
-			if (knownLocations.isEmpty()) break;
-		}
-
-//		while (true) {
-//			final String[] array = equationsMap.keySet().toArray(new String[0]);
-//			boolean removed = false;
-//			for (final String s : array) {
-//				if ("X".equals(s)) continue;
-//				final ArrayList<XYEquation> equs = equationsMap.get(s);
-//				if (equs != null && equs.size() == 1) {
-//					final XYEquation equation = equs.getFirst();
-//					equations.remove(equation);
-//					removed = true;
-//					for (final String string : equation.m_x.m_coefficients.keySet()) {
-//						final ArrayList<XYEquation> xyEquations = equationsMap.get(string);
-//						if (xyEquations == null) continue;
-//
-//						xyEquations.remove(equation);
-//						if (xyEquations.isEmpty()) equationsMap.remove(string);
-//					}
-//				}
-//			}
-//
-//			break;
-//		}
+		coordinates.forEach((location, point) -> equations.add(new XYEquation(location, point)));
 
 		final HashSet<String> relevantLocations = new HashSet<>();
 		relevantLocations.add("X");
@@ -264,28 +211,6 @@ public class Problem07 {
 			if (relevantLocations.size() == before) break;
 		}
 
-		final ArrayList<String> locationsList = new ArrayList<>(relevantLocations);
-		for (int k1 = 0, size = locationsList.size(); k1 < size; k1++) {
-			final String loc1 = locationsList.get(k1);
-			for (int k2 = k1 + 1; k2 < size; k2++) {
-				final String loc2 = locationsList.get(k2);
-				final double factor = getColinearFactor(equations, loc1, loc2);
-				if (Double.isNaN(factor)) continue;
-				if ("X".equals(loc1) || "X".equals(loc2)) {
-					throw new IllegalStateException("X is colinear to another location!");
-				}
-
-				for (final XYEquation equation : equationsMap.get(loc1)) {
-					final double coeffX = equation.m_x.m_coefficients.removeDouble(loc1);
-					equation.m_x.m_coefficients.removeDouble(loc2);
-					equation.m_x.m_coefficients.put(loc1 + '|' + loc2, coeffX * factor);
-					final double coeffY = equation.m_y.m_coefficients.removeDouble(loc1);
-					equation.m_y.m_coefficients.removeDouble(loc2);
-					equation.m_y.m_coefficients.put(loc1 + '|' + loc2, coeffY * factor);
-				}
-			}
-		}
-
 		final Object2IntArrayMap<String> indexes = new Object2IntArrayMap<>();
 		final ArrayList<String> reversedIndex = new ArrayList<>(equations.size());
 		final ArrayList<XYEquation> relevantEquations = new ArrayList<>(relevantLocations.size());
@@ -293,7 +218,6 @@ public class Problem07 {
 			int index = 0;
 			for (final XYEquation equation : equations) {
 				final ObjectSet<String> locations = equation.m_x.m_coefficients.keySet();
-//				if (!relevantLocations.containsAll(locations)) continue;
 
 				relevantEquations.add(equation);
 				for (final String location : locations) {
@@ -345,29 +269,6 @@ public class Problem07 {
 		return new Point(Math.toIntExact(Math.round(x[xIndex])), Math.toIntExact(Math.round(y[xIndex])));
 	}
 
-	private static double getColinearFactor(final HashSet<XYEquation> equations, final String loc1, final String loc2) {
-		boolean first = true;
-		double ratio = Double.NaN;
-		for (final XYEquation equation : equations) {
-			final double v1 = equation.m_x.m_coefficients.getOrDefault(loc1, 0);
-			final double v2 = equation.m_x.m_coefficients.getOrDefault(loc2, 0);
-
-			if (v1 == 0 && v2 == 0) continue;
-
-			if (v1 == 0 && v2 != 0) return Double.NaN;
-			if (v1 != 0 && v2 == 0) return Double.NaN;
-
-			if (first) {
-				ratio = v2 / v1;
-				first = false;
-			} else if (v2 / v1 != ratio) {
-				return Double.NaN;
-			}
-		}
-
-		return ratio;
-	}
-
 	private static void performGaussianElimination(final double[][] matrix, final int rows, final int columns) {
 		// Taken from https://en.wikipedia.org/wiki/Gaussian_elimination#Pseudocode
 		int row = 0;
@@ -405,29 +306,6 @@ public class Problem07 {
 			row++;
 			col++;
 		}
-	}
-
-	private static boolean areColumnColinear(final double[][] matrices, final int c1, final int c2) {
-		boolean first = true;
-		double ratio = 0;
-		for (int r = 0; r < matrices.length; r++) {
-			final double v1 = matrices[r][c1];
-			final double v2 = matrices[r][c2];
-
-			if (v1 == 0 && v2 == 0) continue;
-
-			if (v1 == 0 && v2 != 0) return false;
-			if (v1 != 0 && v2 == 0) return false;
-
-			if (first) {
-				ratio = v2 / v1;
-				first = false;
-			} else if (v2 / v1 != ratio) {
-				return false;
-			}
-		}
-
-		return true;
 	}
 
 	private static void performBackSubstitution(final double[][] matrix, final double[] vars, final int rows, final int columns) {
