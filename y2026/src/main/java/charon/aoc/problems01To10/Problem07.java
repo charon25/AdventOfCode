@@ -2,7 +2,6 @@ package charon.aoc.problems01To10;
 
 import charon.aoc.FileUtils;
 import charon.aoc.Point;
-import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -171,24 +170,24 @@ public class Problem07 {
 		performGaussianElimination(xMatrix, rows, columns);
 		performGaussianElimination(yMatrix, rows, columns);
 
-		final double[] x = new double[columns - 1];
-		performBackSubstitution(xMatrix, x, rows, columns);
-		final double[] y = new double[columns - 1];
-		performBackSubstitution(yMatrix, y, rows, columns);
+		final double[] x = performBackSubstitution(xMatrix, rows, columns);
+		final double[] y = performBackSubstitution(yMatrix, rows, columns);
 
 		final int xIndex = indexes.get("X");
 		return new Point(Math.toIntExact(Math.round(x[xIndex])), Math.toIntExact(Math.round(y[xIndex])));
 	}
 
 	@NotNull
-	private static Map<String, Integer> createIndexes(final Set<String> allLocations) {
-		final Map<String, Integer> indexes = new HashMap<>(allLocations.size());
+	private static Map<String, Integer> createIndexes(final Set<String> locations) {
+		final Map<String, Integer> indexes = new HashMap<>(locations.size());
 
 		int index = 0;
-		for (final String location : allLocations) {
+		for (final String location : locations) {
+			if ("X".equals(location)) continue;
 			indexes.put(location, index);
 			index++;
 		}
+		indexes.put("X", index);
 
 		return indexes;
 	}
@@ -239,7 +238,8 @@ public class Problem07 {
 		}
 	}
 
-	private static void performBackSubstitution(final List<double[]> matrix, final double[] vars, final int rows, final int columns) {
+	private static double[] performBackSubstitution(final List<double[]> matrix, final int rows, final int columns) {
+		final double[] vars = new double[columns - 1];
 		for (int y = rows - 1; y >= 0; y--) {
 			final double[] row = matrix.get(y);
 			int x = -1;
@@ -260,6 +260,8 @@ public class Problem07 {
 
 			vars[x] = (row[columns - 1] - sum) / row[x];
 		}
+
+		return vars;
 	}
 
 	private record Translation(String source, int dx, int dy) {}
