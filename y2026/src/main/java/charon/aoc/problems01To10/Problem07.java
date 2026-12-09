@@ -170,11 +170,7 @@ public class Problem07 {
 		performGaussianElimination(xMatrix, rows, columns);
 		performGaussianElimination(yMatrix, rows, columns);
 
-		final double[] x = performBackSubstitution(xMatrix, rows, columns);
-		final double[] y = performBackSubstitution(yMatrix, rows, columns);
-
-		final int xIndex = indexes.get("X");
-		return new Point(Math.toIntExact(Math.round(x[xIndex])), Math.toIntExact(Math.round(y[xIndex])));
+		return new Point(getLastVar(xMatrix.getLast()), getLastVar(yMatrix.getLast()));
 	}
 
 	@NotNull
@@ -238,30 +234,8 @@ public class Problem07 {
 		}
 	}
 
-	private static double[] performBackSubstitution(final List<double[]> matrix, final int rows, final int columns) {
-		final double[] vars = new double[columns - 1];
-		for (int y = rows - 1; y >= 0; y--) {
-			final double[] row = matrix.get(y);
-			int x = -1;
-			for (int j = 0; j < columns - 1; j++) {
-				if (row[j] != 0) {
-					x = j;
-					break;
-				}
-			}
-			if (x == -1) {
-				throw new IllegalStateException("Row " + y + " do not have non-zero value");
-			}
-
-			double sum = 0;
-			for (int j = x + 1; j < columns - 1; j++) {
-				sum += vars[j] * row[j];
-			}
-
-			vars[x] = (row[columns - 1] - sum) / row[x];
-		}
-
-		return vars;
+	private static int getLastVar(final double[] row) {
+		return Math.toIntExact(Math.round(row[row.length - 1] / row[row.length - 2]));
 	}
 
 	private record Translation(String source, int dx, int dy) {}
