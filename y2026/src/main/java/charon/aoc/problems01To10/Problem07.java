@@ -105,20 +105,20 @@ public class Problem07 {
 									final Map<String, ArrayList<Translation>> translations, final Map<String, ArrayList<MidPoint>> midPoints) {
 		final Map<String, Integer> indexes = createIndexes(allLocations);
 
-		final List<double[]> xMatrix = new ArrayList<>();
-		final List<double[]> yMatrix = new ArrayList<>();
+		final List<double[]> xMatrixList = new ArrayList<>();
+		final List<double[]> yMatrixList = new ArrayList<>();
 		final int columns = allLocations.size() + 1;
 
 		coordinates.forEach((location, point) -> {
 			final double[] xEquation = new double[columns];
 			xEquation[indexes.get(location)] = 1;
 			xEquation[columns - 1] = point.getX();
-			xMatrix.add(xEquation);
+			xMatrixList.add(xEquation);
 
 			final double[] yEquation = new double[columns];
 			yEquation[indexes.get(location)] = 1;
 			yEquation[columns - 1] = point.getY();
-			yMatrix.add(yEquation);
+			yMatrixList.add(yEquation);
 		});
 
 		final Map<Translation, String> uniqueTranslations = new HashMap<>();
@@ -127,8 +127,8 @@ public class Problem07 {
 			if (previous == null) {
 				uniqueTranslations.put(translation, location);
 			} else {
-				xMatrix.add(getEqualityEquation(indexes, location, previous, columns));
-				yMatrix.add(getEqualityEquation(indexes, location, previous, columns));
+				xMatrixList.add(getEqualityEquation(indexes, location, previous, columns));
+				yMatrixList.add(getEqualityEquation(indexes, location, previous, columns));
 			}
 		}));
 
@@ -139,13 +139,13 @@ public class Problem07 {
 			xEquation[indexes.get(location)] = 1;
 			xEquation[indexes.get(translation.source)] = -1;
 			xEquation[columns - 1] = translation.dx;
-			xMatrix.add(xEquation);
+			xMatrixList.add(xEquation);
 
 			final double[] yEquation = new double[columns];
 			yEquation[indexes.get(location)] = 1;
 			yEquation[indexes.get(translation.source)] = -1;
 			yEquation[columns - 1] = translation.dy;
-			yMatrix.add(yEquation);
+			yMatrixList.add(yEquation);
 		}));
 
 		final Map<MidPoint, String> uniqueMidPoint = new HashMap<>();
@@ -154,23 +154,29 @@ public class Problem07 {
 			if (previous == null) {
 				uniqueMidPoint.put(midPoint, location);
 			} else {
-				xMatrix.add(getEqualityEquation(indexes, location, previous, columns));
-				yMatrix.add(getEqualityEquation(indexes, location, previous, columns));
+				xMatrixList.add(getEqualityEquation(indexes, location, previous, columns));
+				yMatrixList.add(getEqualityEquation(indexes, location, previous, columns));
 			}
 		}));
 		midPoints.forEach((location, locMidPoints) -> locMidPoints.forEach(midPoint -> {
 			if (!uniqueMidPoint.get(midPoint).equals(location)) return;
 
-			xMatrix.add(midPoint.getEquation(indexes, location, columns));
-			yMatrix.add(midPoint.getEquation(indexes, location, columns));
+			xMatrixList.add(midPoint.getEquation(indexes, location, columns));
+			yMatrixList.add(midPoint.getEquation(indexes, location, columns));
 		}));
 
-		final int rows = xMatrix.size();
+		final int rows = xMatrixList.size();
+		final double[][] xMatrix = new double[rows][columns];
+		final double[][] yMatrix = new double[rows][columns];
+		for (int i = 0; i < rows; i++) {
+			xMatrix[i] = xMatrixList.get(i);
+			yMatrix[i] = yMatrixList.get(i);
+		}
 
 		performGaussianElimination(xMatrix, rows, columns);
 		performGaussianElimination(yMatrix, rows, columns);
 
-		return new Point(getLastVar(xMatrix.getLast()), getLastVar(yMatrix.getLast()));
+		return new Point(getLastVar(xMatrix[rows - 1]), getLastVar(yMatrix[rows - 1]));
 	}
 
 	@NotNull
@@ -195,7 +201,7 @@ public class Problem07 {
 		return equation;
 	}
 
-	private static void performGaussianElimination(final List<double[]> matrix, final int rows, final int columns) {
+	private static void performGaussianElimination(final double[][] matrix, final int rows, final int columns) {
 		// Taken from https://en.wikipedia.org/wiki/Gaussian_elimination#Pseudocode
 		int row = 0;
 		int col = 0;
@@ -205,7 +211,7 @@ public class Problem07 {
 			{
 				double maxAbsValue = -1;
 				for (int y = row; y < rows; y++) {
-					final double abs = Math.abs(matrix.get(y)[col]);
+					final double abs = Math.abs(matrix[y][col]);
 					if (abs > maxAbsValue) {
 						maxAbsValue = abs;
 						yMax = y;
@@ -213,19 +219,19 @@ public class Problem07 {
 				}
 			}
 
-			if (matrix.get(yMax)[col] == 0) {
+			if (matrix[yMax][col] == 0) {
 				col++;
 				continue;
 			}
 
-			final double[] temp = matrix.get(row).clone();
-			System.arraycopy(matrix.get(yMax), 0, matrix.get(row), 0, columns);
-			System.arraycopy(temp, 0, matrix.get(yMax), 0, columns);
+			final double[] temp = matrix[row];
+			matrix[row] = matrix[yMax];
+			matrix[yMax] = temp;
 			for (int y = row + 1; y < rows; y++) {
-				final double f = matrix.get(y)[col] / matrix.get(row)[col];
-				matrix.get(y)[col] = 0;
+				final double f = matrix[y][col] / matrix[row][col];
+				matrix[y][col] = 0;
 				for (int x = col + 1; x < columns; x++) {
-					matrix.get(y)[x] -= matrix.get(row)[x] * f;
+					matrix[y][x] -= matrix[row][x] * f;
 				}
 			}
 
