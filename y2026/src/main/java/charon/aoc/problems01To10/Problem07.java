@@ -2,25 +2,16 @@ package charon.aoc.problems01To10;
 
 import charon.aoc.FileUtils;
 import charon.aoc.Point;
-import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
-import it.unimi.dsi.fastutil.doubles.DoubleList;
-import it.unimi.dsi.fastutil.ints.IntArraySet;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
-import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
-import it.unimi.dsi.fastutil.objects.ObjectSet;
+import org.jetbrains.annotations.NotNull;
 
-import java.io.BufferedWriter;
-import java.io.FileWriter;
-import java.io.IOException;
 import java.util.*;
-import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Problem07 {
 
+	private static final Pattern LOCATION_PATTERN = Pattern.compile("[A-Z]+");
 	private static final Pattern COORDINATES_PATTERN = Pattern.compile("([A-Z]+) is at ([+-]?\\d+),([+-]?\\d+)");
 	private static final Pattern TRANSLATION_PATTERN = Pattern.compile("([A-Z]+) is ([+-]?\\d+),([+-]?\\d+) from ([A-Z]+)");
 	private static final Pattern MIDPOINT_PATTERN = Pattern.compile("([A-Z]+) is between ([A-Z]+) and ([A-Z]+)");
@@ -28,10 +19,15 @@ public class Problem07 {
 	static void main() {
 		final List<String> lines = FileUtils.readProblemInput(7);
 
+		final Set<String> allLocations = new HashSet<>();
 		final Map<String, Point> coordinates = new HashMap<>();
 		final Map<String, ArrayList<Translation>> translations = new HashMap<>();
 		final Map<String, ArrayList<MidPoint>> midPoints = new HashMap<>();
 		for (final String line : lines) {
+			{
+				final Matcher matcher = LOCATION_PATTERN.matcher(line);
+				while (matcher.find()) allLocations.add(matcher.group(0));
+			}
 			{
 				final Matcher matcher = COORDINATES_PATTERN.matcher(line);
 				if (matcher.matches()) {
@@ -70,11 +66,11 @@ public class Problem07 {
 		System.out.println(shovelPosition.toCompactString());
 
 		// Part 2
-		final Point xPosition = solvePart2(coordinates, translations, midPoints);
+		final Point xPosition = solvePart2(allLocations, coordinates, translations, midPoints);
+		System.out.println(xPosition.toCompactString());
 		if (!xPosition.equals(new Point(10292, 14807))) {
 			throw new IllegalStateException("");
 		}
-		System.out.println(xPosition.toCompactString());
 	}
 
 	private static Point findPosition(final Map<String, Point> coordinates, final Map<String, ArrayList<Translation>> translations,
@@ -106,14 +102,25 @@ public class Problem07 {
 		throw new IllegalStateException("Could not find data for " + target);
 	}
 
-	private static Point solvePart2(final Map<String, Point> coordinates, final Map<String, ArrayList<Translation>> translations,
-									final Map<String, ArrayList<MidPoint>> midPoints) {
-		final Function<String, ArrayList<XYEquation>> listCreator = _ -> new ArrayList<>(6);
+	private static Point solvePart2(final Set<String> allLocations, final Map<String, Point> coordinates,
+									final Map<String, ArrayList<Translation>> translations, final Map<String, ArrayList<MidPoint>> midPoints) {
+		final Map<String, Integer> indexes = createIndexes(allLocations);
 
-		final HashSet<XYEquation> equations = new HashSet<>(translations.size() + midPoints.size());
-		final Map<String, ArrayList<XYEquation>> equationsMap = new HashMap<>(translations.size() + midPoints.size());
+		final List<double[]> xMatrix = new ArrayList<>();
+		final List<double[]> yMatrix = new ArrayList<>();
+		final int columns = allLocations.size() + 1;
 
-		coordinates.forEach((location, point) -> equations.add(new XYEquation(location, point)));
+		coordinates.forEach((location, point) -> {
+			final double[] xEquation = new double[columns];
+			xEquation[indexes.get(location)] = 1;
+			xEquation[columns - 1] = point.getX();
+			xMatrix.add(xEquation);
+
+			final double[] yEquation = new double[columns];
+			yEquation[indexes.get(location)] = 1;
+			yEquation[columns - 1] = point.getY();
+			yMatrix.add(yEquation);
+		});
 
 		final Map<Translation, String> uniqueTranslations = new HashMap<>();
 		translations.forEach((location, locTranslations) -> locTranslations.forEach(translation -> {
@@ -121,20 +128,25 @@ public class Problem07 {
 			if (previous == null) {
 				uniqueTranslations.put(translation, location);
 			} else {
-				final XYEquation equation = new XYEquation(location, previous);
-				equationsMap.computeIfAbsent(location, listCreator).add(equation);
-				equationsMap.computeIfAbsent(previous, listCreator).add(equation);
-				equations.add(equation);
+				xMatrix.add(getEqualityEquation(indexes, location, previous, columns));
+				yMatrix.add(getEqualityEquation(indexes, location, previous, columns));
 			}
 		}));
 
 		translations.forEach((location, locTranslations) -> locTranslations.forEach(translation -> {
 			if (!uniqueTranslations.get(translation).equals(location)) return;
 
-			final XYEquation equation = new XYEquation(location, translation);
-			equationsMap.computeIfAbsent(location, listCreator).add(equation);
-			equationsMap.computeIfAbsent(translation.source, listCreator).add(equation);
-			equations.add(equation);
+			final double[] xEquation = new double[columns];
+			xEquation[indexes.get(location)] = 1;
+			xEquation[indexes.get(translation.source)] = -1;
+			xEquation[columns - 1] = translation.dx;
+			xMatrix.add(xEquation);
+
+			final double[] yEquation = new double[columns];
+			yEquation[indexes.get(location)] = 1;
+			yEquation[indexes.get(translation.source)] = -1;
+			yEquation[columns - 1] = translation.dy;
+			yMatrix.add(yEquation);
 		}));
 
 		final Map<MidPoint, String> uniqueMidPoint = new HashMap<>();
@@ -143,77 +155,52 @@ public class Problem07 {
 			if (previous == null) {
 				uniqueMidPoint.put(midPoint, location);
 			} else {
-				final XYEquation equation = new XYEquation(location, previous);
-				equationsMap.computeIfAbsent(location, listCreator).add(equation);
-				equationsMap.computeIfAbsent(previous, listCreator).add(equation);
-				equations.add(equation);
+				xMatrix.add(getEqualityEquation(indexes, location, previous, columns));
+				yMatrix.add(getEqualityEquation(indexes, location, previous, columns));
 			}
 		}));
 		midPoints.forEach((location, locMidPoints) -> locMidPoints.forEach(midPoint -> {
 			if (!uniqueMidPoint.get(midPoint).equals(location)) return;
 
-			final XYEquation equation = new XYEquation(location, midPoint);
-			equationsMap.computeIfAbsent(location, listCreator).add(equation);
-			equationsMap.computeIfAbsent(midPoint.source1, listCreator).add(equation);
-			equationsMap.computeIfAbsent(midPoint.source2, listCreator).add(equation);
-			equations.add(equation);
+			xMatrix.add(midPoint.getEquation(indexes, location, columns));
+			yMatrix.add(midPoint.getEquation(indexes, location, columns));
 		}));
 
-		final Object2IntArrayMap<String> indexes = new Object2IntArrayMap<>();
-		{
-			int index = 0;
-			for (final XYEquation equation : equations) {
-				final ObjectSet<String> locations = equation.m_x.m_coefficients.keySet();
+		final int rows = xMatrix.size();
 
-				for (final String location : locations) {
-					if (indexes.containsKey(location)) continue;
-					indexes.put(location, index);
-					index++;
-				}
-			}
-		}
-
-		final int rows = equations.size();
-		final int columns = indexes.size() + 1;
-		final double[][][] matrices = new double[2][rows][columns];
-		{
-			int r = 0;
-			for (final XYEquation equation : equations) {
-				{
-					final double[] xRow = new double[columns];
-					equation.m_x.m_coefficients.forEach((location, coefficient) -> {
-						final int index = indexes.getInt(location);
-						xRow[index] = coefficient;
-					});
-					xRow[columns - 1] = equation.m_x.m_constant;
-					matrices[0][r] = xRow;
-				}
-				{
-					final double[] yRow = new double[columns];
-					equation.m_y.m_coefficients.forEach((location, coefficient) -> {
-						final int index = indexes.getInt(location);
-						yRow[index] = coefficient;
-					});
-					yRow[columns - 1] = equation.m_y.m_constant;
-					matrices[1][r] = yRow;
-				}
-				r++;
-			}
-		}
-
-		performGaussianElimination(matrices[0], rows, columns);
-		performGaussianElimination(matrices[1], rows, columns);
+		performGaussianElimination(xMatrix, rows, columns);
+		performGaussianElimination(yMatrix, rows, columns);
 
 		final double[] x = new double[columns - 1];
-		performBackSubstitution(matrices[0], x, rows, columns);
+		performBackSubstitution(xMatrix, x, rows, columns);
 		final double[] y = new double[columns - 1];
-		performBackSubstitution(matrices[1], y, rows, columns);
+		performBackSubstitution(yMatrix, y, rows, columns);
 
-		final int xIndex = indexes.getInt("X");
+		final int xIndex = indexes.get("X");
 		return new Point(Math.toIntExact(Math.round(x[xIndex])), Math.toIntExact(Math.round(y[xIndex])));
 	}
 
-	private static void performGaussianElimination(final double[][] matrix, final int rows, final int columns) {
+	@NotNull
+	private static Map<String, Integer> createIndexes(final Set<String> allLocations) {
+		final Map<String, Integer> indexes = new HashMap<>(allLocations.size());
+
+		int index = 0;
+		for (final String location : allLocations) {
+			indexes.put(location, index);
+			index++;
+		}
+
+		return indexes;
+	}
+
+	private static double[] getEqualityEquation(final Map<String, Integer> indexes, final String loc1, final String loc2, final int columns) {
+		final double[] equation = new double[columns];
+		equation[indexes.get(loc1)] = 1;
+		equation[indexes.get(loc2)] = -1;
+		return equation;
+	}
+
+	private static void performGaussianElimination(final List<double[]> matrix, final int rows, final int columns) {
 		// Taken from https://en.wikipedia.org/wiki/Gaussian_elimination#Pseudocode
 		int row = 0;
 		int col = 0;
@@ -223,7 +210,7 @@ public class Problem07 {
 			{
 				double maxAbsValue = -1;
 				for (int y = row; y < rows; y++) {
-					final double abs = Math.abs(matrix[y][col]);
+					final double abs = Math.abs(matrix.get(y)[col]);
 					if (abs > maxAbsValue) {
 						maxAbsValue = abs;
 						yMax = y;
@@ -231,19 +218,19 @@ public class Problem07 {
 				}
 			}
 
-			if (matrix[yMax][col] == 0) {
+			if (matrix.get(yMax)[col] == 0) {
 				col++;
 				continue;
 			}
 
-			final double[] temp = matrix[row];
-			matrix[row] = matrix[yMax];
-			matrix[yMax] = temp;
+			final double[] temp = matrix.get(row).clone();
+			System.arraycopy(matrix.get(yMax), 0, matrix.get(row), 0, columns);
+			System.arraycopy(temp, 0, matrix.get(yMax), 0, columns);
 			for (int y = row + 1; y < rows; y++) {
-				final double f = matrix[y][col] / matrix[row][col];
-				matrix[y][col] = 0;
+				final double f = matrix.get(y)[col] / matrix.get(row)[col];
+				matrix.get(y)[col] = 0;
 				for (int x = col + 1; x < columns; x++) {
-					matrix[y][x] -= matrix[row][x] * f;
+					matrix.get(y)[x] -= matrix.get(row)[x] * f;
 				}
 			}
 
@@ -252,9 +239,9 @@ public class Problem07 {
 		}
 	}
 
-	private static void performBackSubstitution(final double[][] matrix, final double[] vars, final int rows, final int columns) {
+	private static void performBackSubstitution(final List<double[]> matrix, final double[] vars, final int rows, final int columns) {
 		for (int y = rows - 1; y >= 0; y--) {
-			final double[] row = matrix[y];
+			final double[] row = matrix.get(y);
 			int x = -1;
 			for (int j = 0; j < columns - 1; j++) {
 				if (row[j] != 0) {
@@ -276,76 +263,15 @@ public class Problem07 {
 	}
 
 	private record Translation(String source, int dx, int dy) {}
-	private record MidPoint(String source1, String source2) {}
+	private record MidPoint(String source1, String source2) {
 
-	private static class Equation {
-		private final Object2DoubleArrayMap<String> m_coefficients = new Object2DoubleArrayMap<>(3);
-		private double m_constant;
-	}
-
-	private static class XYEquation {
-		private final Equation m_x;
-		private final Equation m_y;
-
-		private XYEquation(final String location, final Translation translation) {
-			m_x = new Equation();
-			m_x.m_coefficients.put(location, 1);
-			m_x.m_coefficients.put(translation.source, -1);
-			m_x.m_constant = translation.dx;
-
-			m_y = new Equation();
-			m_y.m_coefficients.put(location, 1);
-			m_y.m_coefficients.put(translation.source, -1);
-			m_y.m_constant = translation.dy;
+		private double[] getEquation(final Map<String, Integer> indexes, final String location, final int columns) {
+			final double[] equation = new double[columns];
+			equation[indexes.get(location)] = 2;
+			equation[indexes.get(source1)] = -1;
+			equation[indexes.get(source2)] = -1;
+			return equation;
 		}
 
-		private XYEquation(final String location, final MidPoint midPoint) {
-			m_x = new Equation();
-			m_x.m_coefficients.put(location, 2);
-			m_x.m_coefficients.put(midPoint.source1, -1);
-			m_x.m_coefficients.put(midPoint.source2, -1);
-			m_x.m_constant = 0;
-
-			m_y = new Equation();
-			m_y.m_coefficients.put(location, 2);
-			m_y.m_coefficients.put(midPoint.source1, -1);
-			m_y.m_coefficients.put(midPoint.source2, -1);
-			m_y.m_constant = 0;
-		}
-
-		private XYEquation(final String location, final Point point) {
-			m_x = new Equation();
-			m_x.m_coefficients.put(location, 1);
-			m_x.m_constant = point.getX();
-
-			m_y = new Equation();
-			m_y.m_coefficients.put(location, 1);
-			m_y.m_constant = point.getY();
-		}
-
-		private XYEquation(final String loc1, final String loc2) {
-			m_x = new Equation();
-			m_x.m_coefficients.put(loc1, 1);
-			m_x.m_coefficients.put(loc2, -1);
-			m_x.m_constant = 0;
-
-			m_y = new Equation();
-			m_y.m_coefficients.put(loc1, 1);
-			m_y.m_coefficients.put(loc2, -1);
-			m_y.m_constant = 0;
-		}
-
-		@Override
-		public String toString() {
-			final StringBuilder sb = new StringBuilder();
-
-			m_x.m_coefficients.forEach((location, coefficient) -> sb.append(coefficient).append(' ').append(location).append(" + "));
-			sb.deleteCharAt(sb.length() - 1);
-			sb.deleteCharAt(sb.length() - 1);
-			sb.deleteCharAt(sb.length() - 1);
-			sb.append(" = ").append(m_x.m_constant);
-
-			return sb.toString();
-		}
 	}
 }
