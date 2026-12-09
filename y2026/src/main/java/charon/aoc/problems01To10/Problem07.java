@@ -2,6 +2,11 @@ package charon.aoc.problems01To10;
 
 import charon.aoc.FileUtils;
 import charon.aoc.Point;
+import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
+import it.unimi.dsi.fastutil.doubles.DoubleList;
+import it.unimi.dsi.fastutil.ints.IntArraySet;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
@@ -10,6 +15,7 @@ import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,10 +28,45 @@ public class Problem07 {
 	static void main() {
 		final List<String> lines = FileUtils.readProblemInput(7);
 
+		final Pattern locationPattern = Pattern.compile("[A-Z]+");
+
+		final Map<String, List<String>> linesByLocation = new HashMap<>();
+		final Map<String, List<String>> locationsByLine = new HashMap<>();
+		for (final String line : lines) {
+			final Matcher matcher = locationPattern.matcher(line);
+			final ArrayList<String> lineLocations = new ArrayList<>();
+			locationsByLine.put(line, lineLocations);
+			while (matcher.find()) {
+				final String location = matcher.group(0);
+				linesByLocation.computeIfAbsent(location, _ -> new ArrayList<>(4)).add(line);
+				lineLocations.add(location);
+			}
+		}
+
+		while (true) {
+			final ArrayList<String> locations = new ArrayList<>(linesByLocation.keySet());
+			boolean removed = false;
+			for (final String location : locations) {
+				if ("SHOVEL".equals(location) || "X".equals(location)) continue;
+
+				if (linesByLocation.get(location).size() == 1) {
+					removed = true;
+					final String line = linesByLocation.remove(location).getFirst();
+					final List<String> lineLocations = locationsByLine.remove(line);
+					lineLocations.remove(location);
+					for (final String other : lineLocations) {
+						linesByLocation.get(other).remove(line);
+					}
+				}
+			}
+
+			if (!removed) break;
+		}
+
 		final Map<String, Point> coordinates = new HashMap<>();
 		final Map<String, ArrayList<Translation>> translations = new HashMap<>();
 		final Map<String, ArrayList<MidPoint>> midPoints = new HashMap<>();
-		for (final String line : lines) {
+		for (final String line : locationsByLine.keySet()) {
 			{
 				final Matcher matcher = COORDINATES_PATTERN.matcher(line);
 				if (matcher.matches()) {
@@ -99,27 +140,56 @@ public class Problem07 {
 
 	private static Point solvePart2(final Map<String, Point> coordinates, final Map<String, ArrayList<Translation>> translations,
 									final Map<String, ArrayList<MidPoint>> midPoints) {
+		final Function<String, ArrayList<XYEquation>> listCreator = _ -> new ArrayList<>(6);
+
 		HashMap<String, Point> knownLocations = new HashMap<>(coordinates);
 
 		final HashSet<XYEquation> equations = new HashSet<>(translations.size() + midPoints.size());
 		final Map<String, ArrayList<XYEquation>> equationsMap = new HashMap<>(translations.size() + midPoints.size());
-		translations.forEach((location, locTranslations) -> {
-			for (final Translation translation : locTranslations) {
-				final XYEquation equation = new XYEquation(location, translation);
-				equationsMap.computeIfAbsent(location, _ -> new ArrayList<>(6)).add(equation);
-				equationsMap.computeIfAbsent(translation.source, _ -> new ArrayList<>(6)).add(equation);
+
+		final Map<Translation, String> uniqueTranslations = new HashMap<>();
+		translations.forEach((location, locTranslations) -> locTranslations.forEach(translation -> {
+			final String previous = uniqueTranslations.get(translation);
+			if (previous == null) {
+				uniqueTranslations.put(translation, location);
+			} else {
+				final XYEquation equation = new XYEquation(location, previous);
+				equationsMap.computeIfAbsent(location, listCreator).add(equation);
+				equationsMap.computeIfAbsent(previous, listCreator).add(equation);
 				equations.add(equation);
 			}
-		});
-		midPoints.forEach((location, locMidPoints) -> {
-			for (final MidPoint midPoint : locMidPoints) {
-				final XYEquation equation = new XYEquation(location, midPoint);
-				equationsMap.computeIfAbsent(location, _ -> new ArrayList<>(6)).add(equation);
-				equationsMap.computeIfAbsent(midPoint.source1, _ -> new ArrayList<>(6)).add(equation);
-				equationsMap.computeIfAbsent(midPoint.source2, _ -> new ArrayList<>(6)).add(equation);
+		}));
+
+		translations.forEach((location, locTranslations) -> locTranslations.forEach(translation -> {
+			if (!uniqueTranslations.get(translation).equals(location)) return;
+
+			final XYEquation equation = new XYEquation(location, translation);
+			equationsMap.computeIfAbsent(location, listCreator).add(equation);
+			equationsMap.computeIfAbsent(translation.source, listCreator).add(equation);
+			equations.add(equation);
+		}));
+
+		final Map<MidPoint, String> uniqueMidPoint = new HashMap<>();
+		midPoints.forEach((location, locMidPoints) -> locMidPoints.forEach(midPoint -> {
+			final String previous = uniqueMidPoint.get(midPoint);
+			if (previous == null) {
+				uniqueMidPoint.put(midPoint, location);
+			} else {
+				final XYEquation equation = new XYEquation(location, previous);
+				equationsMap.computeIfAbsent(location, listCreator).add(equation);
+				equationsMap.computeIfAbsent(previous, listCreator).add(equation);
 				equations.add(equation);
 			}
-		});
+		}));
+		midPoints.forEach((location, locMidPoints) -> locMidPoints.forEach(midPoint -> {
+			if (!uniqueMidPoint.get(midPoint).equals(location)) return;
+
+			final XYEquation equation = new XYEquation(location, midPoint);
+			equationsMap.computeIfAbsent(location, listCreator).add(equation);
+			equationsMap.computeIfAbsent(midPoint.source1, listCreator).add(equation);
+			equationsMap.computeIfAbsent(midPoint.source2, listCreator).add(equation);
+			equations.add(equation);
+		}));
 
 		coordinates.forEach((location, point) -> {
 //			equations.add(new XYEquation(location, point));
@@ -263,33 +333,16 @@ public class Problem07 {
 			}
 		}
 
-		for (int c1 = 0; c1 < columns - 1; c1++) {
-			for (int c2 = c1 + 1; c2 < columns - 1; c2++) {
-				if (areColumnColinear(matrices[0], c1, c2)) {
-					System.out.println(c1 + " " + c2);
-				}
-			}
-		}
-
-		final StringBuilder sb = new StringBuilder();
-		for (int y = 0; y < matrices[0].length; y++) {
-			final double[] row = matrices[0][y];
-			for (int x = 0; x < row.length; x++) {
-				sb.append(Double.toString(row[x]).replace(".", ",")).append(';');
-			}
-			sb.deleteCharAt(sb.length() - 1);
-			sb.append('\n');
-		}
-		try (final BufferedWriter writer = new BufferedWriter(new FileWriter("C:\\Users\\Charon\\Documents\\test.csv"))) {
-			writer.write(sb.toString());
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-
 		performGaussianElimination(matrices[0], rows, columns);
 		performGaussianElimination(matrices[1], rows, columns);
 
-		return new Point(0, 0);
+		final double[] x = new double[columns - 1];
+		performBackSubstitution(matrices[0], x, rows, columns);
+		final double[] y = new double[columns - 1];
+		performBackSubstitution(matrices[1], y, rows, columns);
+
+		final int xIndex = indexes.getInt("X");
+		return new Point(Math.toIntExact(Math.round(x[xIndex])), Math.toIntExact(Math.round(y[xIndex])));
 	}
 
 	private static double getColinearFactor(final HashSet<XYEquation> equations, final String loc1, final String loc2) {
@@ -377,6 +430,29 @@ public class Problem07 {
 		return true;
 	}
 
+	private static void performBackSubstitution(final double[][] matrix, final double[] vars, final int rows, final int columns) {
+		for (int y = rows - 1; y >= 0; y--) {
+			final double[] row = matrix[y];
+			int x = -1;
+			for (int j = 0; j < columns - 1; j++) {
+				if (row[j] != 0) {
+					x = j;
+					break;
+				}
+			}
+			if (x == -1) {
+				throw new IllegalStateException("Row " + y + " do not have non-zero value");
+			}
+
+			double sum = 0;
+			for (int j = x + 1; j < columns - 1; j++) {
+				sum += vars[j] * row[j];
+			}
+
+			vars[x] = (row[columns - 1] - sum) / row[x];
+		}
+	}
+
 	private record Translation(String source, int dx, int dy) {}
 	private record MidPoint(String source1, String source2) {}
 
@@ -433,6 +509,18 @@ public class Problem07 {
 			m_y = new Equation();
 			m_y.m_coefficients.put(location, 1);
 			m_y.m_constant = point.getY();
+		}
+
+		private XYEquation(final String loc1, final String loc2) {
+			m_x = new Equation();
+			m_x.m_coefficients.put(loc1, 1);
+			m_x.m_coefficients.put(loc2, -1);
+			m_x.m_constant = 0;
+
+			m_y = new Equation();
+			m_y.m_coefficients.put(loc1, 1);
+			m_y.m_coefficients.put(loc2, -1);
+			m_y.m_constant = 0;
 		}
 
 		private XYEquation(final Equation x, final Equation y) {
