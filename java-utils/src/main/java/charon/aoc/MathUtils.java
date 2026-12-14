@@ -58,4 +58,16 @@ public final class MathUtils {
 		}
 		return modulo;
 	}
+
+	public static long longFromTwoInts(final int a, final int b) {
+		return (long) a << Integer.SIZE | b;
+	}
+
+	public static int firstIntFromLong(final long l) {
+		return (int) (l >> Integer.SIZE);
+	}
+
+	public static int secondIntFromLong(final long l) {
+		return (int) (l & 0xFFFF_FFFFL);
+	}
 }
