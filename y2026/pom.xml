@@ -21,6 +21,12 @@
 			<version>1.0</version>
 		</dependency>
 
+		<dependency>
+			<groupId>charon.aoc</groupId>
+			<artifactId>java-template</artifactId>
+			<version>1.0</version>
+		</dependency>
+
 		<!-- Source: https://mvnrepository.com/artifact/it.unimi.dsi/fastutil -->
 		<dependency>
 			<groupId>it.unimi.dsi</groupId>

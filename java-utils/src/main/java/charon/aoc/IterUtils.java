@@ -7,6 +7,8 @@ import java.util.function.Function;
 public final class IterUtils {
 	private IterUtils() {}
 
+	public static final String[] EMPTY_ARRAY = {};
+
 	/**
 	 * Run the given action on each pair of the given objects, where order does not matter, and an object cannot be paired with itself.
 	 * Exemple, if there are 4 objects, it will be run on : <br>
