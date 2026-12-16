@@ -1,14 +1,15 @@
 package charon.aoc.problems01To10;
 
-import charon.aoc.FileUtils;
+import charon.aoc.template.Problem;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 import static charon.aoc.MathUtils.*;
 
-public class Problem09 {
+public class Problem09 extends Problem {
 	private static final int UNKNOWN = -1;
 
 	private static final int TOP 	= 0b1000;
@@ -26,9 +27,10 @@ public class Problem09 {
 	private static final int TOP_RIGHT		= TOP | RIGHT;
 	private static final int TOP_LEFT		= TOP | LEFT;
 
-	static void main() {
-		final List<String> lines = FileUtils.readProblemInput(9);
+	private Grid m_grid;
 
+	@Override
+	protected void parse(final @NotNull List<String> lines) {
 		final int height = lines.size();
 		final int width = lines.getFirst().length();
 		final int[][] gridArray = new int[height][width];
@@ -42,68 +44,39 @@ public class Problem09 {
 				if (c == OBSTACLE) obstaclesCount++;
 			}
 		}
-		final Grid grid = new Grid(gridArray, height, width, obstaclesCount);
+		m_grid = new Grid(gridArray, height, width, obstaclesCount);
+	}
 
-		// Part 1
-		fillAllKnowns(grid);
-		System.out.println(grid.getPrintTime());
+	@Override
+	protected @NotNull Object solvePart1() {
+		fillAllKnowns();
+		return m_grid.getPrintTime();
+	}
 
-		// Part 2
+	@Override
+	protected String @NotNull [] getPart1ExampleSolutions() {
+		return new String[] {"290521", "1853455"};
+	}
+
+	@Override
+	protected @NotNull Object solvePart2() {
 		final LongArrayList unknowns = new LongArrayList();
-		for (int y = 0; y < grid.height; y++) {
-			for (int x = 0; x < grid.width; x++) {
-				if (grid.grid[y][x] == UNKNOWN) {
+		for (int y = 0; y < m_grid.height; y++) {
+			for (int x = 0; x < m_grid.width; x++) {
+				if (m_grid.grid[y][x] == UNKNOWN) {
 					unknowns.add(longFromTwoInts(x, y));
 				}
 			}
 		}
 
-		fillGrid(grid, unknowns, 0);
-		System.out.println(grid.getPrintTime());
+
+		fillGrid(unknowns, 0);
+		return m_grid.getPrintTime();
 	}
 
-	private static LongList fillAllKnowns(final Grid grid) {
-		final LongList updatedPoints = new LongArrayList(200);
-		while (true) {
-			boolean found = false;
-			for (int y = 0; y < grid.height; y++) {
-				final int[] row = grid.grid[y];
-				for (int x = 0; x < grid.width; x++) {
-					if (row[x] != UNKNOWN) continue;
-
-					final ConnectionData data = getConnections(grid, y, x);
-					if (Integer.bitCount(data.knownConnections) == 2) {
-						grid.grid[y][x] = data.knownConnections;
-						found = true;
-						updatedPoints.add(longFromTwoInts(x, y));
-						break;
-					} else if (Integer.bitCount(data.connections) == 2) {
-						grid.grid[y][x] = data.connections;
-						found = true;
-						updatedPoints.add(longFromTwoInts(x, y));
-						break;
-					}
-				}
-			}
-
-			if (!found) break;
-		}
-
-		return updatedPoints;
-	}
-
-	private static int fromChar(final char c) {
-		return switch (c) {
-			case '#' -> OBSTACLE;
-			case '.' -> UNKNOWN;
-			case '|' -> VERTICAL;
-			case '-' -> HORIZONTAL;
-			case 'F' -> BOTTOM_RIGHT;
-			case '7' -> BOTTOM_LEFT;
-			case 'L' -> TOP_RIGHT;
-			case 'J' -> TOP_LEFT;
-			default -> throw new IllegalArgumentException("Unknown char: " + c);
-		};
+	@Override
+	protected String @NotNull [] getPart2ExampleSolutions() {
+		return new String[] {"662985", "2663193"};
 	}
 
 	private record Grid(int[][] grid, int height, int width, int obstaclesCount) {
@@ -137,25 +110,71 @@ public class Problem09 {
 		}
 	}
 
-	private static ConnectionData getConnections(final Grid grid, final int y, final int x) {
+	private static int fromChar(final char c) {
+		return switch (c) {
+			case '#' -> OBSTACLE;
+			case '.' -> UNKNOWN;
+			case '|' -> VERTICAL;
+			case '-' -> HORIZONTAL;
+			case 'F' -> BOTTOM_RIGHT;
+			case '7' -> BOTTOM_LEFT;
+			case 'L' -> TOP_RIGHT;
+			case 'J' -> TOP_LEFT;
+			default -> throw new IllegalArgumentException("Unknown char: " + c);
+		};
+	}
+
+	private LongList fillAllKnowns() {
+		final LongList updatedPoints = new LongArrayList(200);
+		while (true) {
+			boolean found = false;
+			for (int y = 0; y < m_grid.height; y++) {
+				final int[] row = m_grid.grid[y];
+				for (int x = 0; x < m_grid.width; x++) {
+					if (row[x] != UNKNOWN) continue;
+
+					final ConnectionData data = getConnections(y, x);
+					if (Integer.bitCount(data.knownConnections) == 2) {
+						m_grid.grid[y][x] = data.knownConnections;
+						found = true;
+						updatedPoints.add(longFromTwoInts(x, y));
+						break;
+					} else if (Integer.bitCount(data.connections) == 2) {
+						m_grid.grid[y][x] = data.connections;
+						found = true;
+						updatedPoints.add(longFromTwoInts(x, y));
+						break;
+					}
+				}
+			}
+
+			if (!found) break;
+		}
+
+		return updatedPoints;
+	}
+
+	private record ConnectionData(int connections, int knownConnections) {}
+
+	private ConnectionData getConnections(final int y, final int x) {
 		int connections = 0;
 		int knownConnections = 0;
 
-		if (y > 0 && hasConnection(grid.grid[y - 1][x], BOTTOM)) {
+		if (y > 0 && hasConnection(m_grid.grid[y - 1][x], BOTTOM)) {
 			connections |= TOP;
-			knownConnections |= (grid.grid[y - 1][x] == UNKNOWN ? 0 : TOP);
+			knownConnections |= (m_grid.grid[y - 1][x] == UNKNOWN ? 0 : TOP);
 		}
-		if (y < grid.height - 1 && hasConnection(grid.grid[y + 1][x], TOP)) {
+		if (y < m_grid.height - 1 && hasConnection(m_grid.grid[y + 1][x], TOP)) {
 			connections |= BOTTOM;
-			knownConnections |= (grid.grid[y + 1][x] == UNKNOWN ? 0 : BOTTOM);
+			knownConnections |= (m_grid.grid[y + 1][x] == UNKNOWN ? 0 : BOTTOM);
 		}
-		if (x > 0 && hasConnection(grid.grid[y][x - 1], RIGHT)) {
+		if (x > 0 && hasConnection(m_grid.grid[y][x - 1], RIGHT)) {
 			connections |= LEFT;
-			knownConnections |= (grid.grid[y][x - 1] == UNKNOWN ? 0 : LEFT);
+			knownConnections |= (m_grid.grid[y][x - 1] == UNKNOWN ? 0 : LEFT);
 		}
-		if (x < grid.width - 1 && hasConnection(grid.grid[y][x + 1], LEFT)) {
+		if (x < m_grid.width - 1 && hasConnection(m_grid.grid[y][x + 1], LEFT)) {
 			connections |= RIGHT;
-			knownConnections |= (grid.grid[y][x + 1] == UNKNOWN ? 0 : RIGHT);
+			knownConnections |= (m_grid.grid[y][x + 1] == UNKNOWN ? 0 : RIGHT);
 		}
 
 		return new ConnectionData(connections, knownConnections);
@@ -165,9 +184,7 @@ public class Problem09 {
 		return (connections & directionMask) > 0;
 	}
 
-	private record ConnectionData(int connections, int knownConnections) {}
-
-	private static boolean fillGrid(final Grid grid, final LongArrayList unknowns, final int cursor) {
+	private boolean fillGrid(final LongArrayList unknowns, final int cursor) {
 		long point = 0;
 		int x = Integer.MAX_VALUE;
 		int y = Integer.MAX_VALUE;
@@ -175,7 +192,7 @@ public class Problem09 {
 			point = unknowns.getLong(i);
 			final int px = firstIntFromLong(point);
 			final int py = secondIntFromLong(point);
-			if (grid.grid[py][px] == UNKNOWN) {
+			if (m_grid.grid[py][px] == UNKNOWN) {
 				x = px;
 				y = py;
 				break;
@@ -186,20 +203,20 @@ public class Problem09 {
 			return true;
 		}
 
-		final PossibleConnections connections = getPossibleConnections(grid, x, y);
+		final PossibleConnections connections = getPossibleConnections(x, y);
 		final int necessaryCount = Integer.bitCount(connections.necessary);
 		if (necessaryCount > 2) {
 			return false;
 		} else if (necessaryCount == 2) {
-			grid.grid[y][x] = connections.necessary;
-			final LongList updatedPoints = fillAllKnowns(grid);
+			m_grid.grid[y][x] = connections.necessary;
+			final LongList updatedPoints = fillAllKnowns();
 			updatedPoints.add(point);
 
-			if (hasNoLoops(grid, updatedPoints) && fillGrid(grid, unknowns, cursor + 1)) {
+			if (hasNoLoops(updatedPoints) && fillGrid(unknowns, cursor + 1)) {
 				return true;
 			}
 
-			setAllPointsToUnknown(grid, updatedPoints);
+			setAllPointsToUnknown(updatedPoints);
 			return false;
 		} else if (necessaryCount == 1) {
 			final int necessary = connections.necessary;
@@ -207,15 +224,15 @@ public class Problem09 {
 
 			for (int i = 0; i < DIRECTIONS.length; i++) {
 				if (hasConnection(possible, DIRECTIONS[i])) {
-					grid.grid[y][x] = necessary | DIRECTIONS[i];
-					final LongList updatedPoints = fillAllKnowns(grid);
+					m_grid.grid[y][x] = necessary | DIRECTIONS[i];
+					final LongList updatedPoints = fillAllKnowns();
 					updatedPoints.add(point);
 
-					if (hasNoLoops(grid, updatedPoints) && fillGrid(grid, unknowns, cursor + 1)) {
+					if (hasNoLoops(updatedPoints) && fillGrid(unknowns, cursor + 1)) {
 						return true;
 					}
 
-					setAllPointsToUnknown(grid, updatedPoints);
+					setAllPointsToUnknown(updatedPoints);
 				}
 			}
 
@@ -225,63 +242,63 @@ public class Problem09 {
 		}
 	}
 
-	private static void setAllPointsToUnknown(final Grid grid, final LongList updatedPoints) {
+	private void setAllPointsToUnknown(final LongList updatedPoints) {
 		for (int i = 0, size = updatedPoints.size(); i < size; i++) {
 			final long point = updatedPoints.getLong(i);
 			final int x = firstIntFromLong(point);
 			final int y = secondIntFromLong(point);
-			grid.grid[y][x] = UNKNOWN;
+			m_grid.grid[y][x] = UNKNOWN;
 		}
 	}
 
-	private static PossibleConnections getPossibleConnections(final Grid grid, final int x, final int y) {
+	private record PossibleConnections(int necessary, int possible) {}
+
+	private PossibleConnections getPossibleConnections(final int x, final int y) {
 		int necessary = 0;
 		int possible = 0;
 
-		if (y > 0 && hasConnection(grid.grid[y - 1][x], BOTTOM)) {
-			if (grid.grid[y - 1][x] == UNKNOWN) possible |= TOP;
+		if (y > 0 && hasConnection(m_grid.grid[y - 1][x], BOTTOM)) {
+			if (m_grid.grid[y - 1][x] == UNKNOWN) possible |= TOP;
 			else necessary |= TOP;
 		}
-		if (y < grid.height - 1 && hasConnection(grid.grid[y + 1][x], TOP)) {
-			if (grid.grid[y + 1][x] == UNKNOWN) possible |= BOTTOM;
+		if (y < m_grid.height - 1 && hasConnection(m_grid.grid[y + 1][x], TOP)) {
+			if (m_grid.grid[y + 1][x] == UNKNOWN) possible |= BOTTOM;
 			else necessary |= BOTTOM;
 		}
-		if (x > 0 && hasConnection(grid.grid[y][x - 1], RIGHT)) {
-			if (grid.grid[y][x - 1] == UNKNOWN) possible |= LEFT;
+		if (x > 0 && hasConnection(m_grid.grid[y][x - 1], RIGHT)) {
+			if (m_grid.grid[y][x - 1] == UNKNOWN) possible |= LEFT;
 			else necessary |= LEFT;
 		}
-		if (x < grid.width - 1 && hasConnection(grid.grid[y][x + 1], LEFT)) {
-			if (grid.grid[y][x + 1] == UNKNOWN) possible |= RIGHT;
+		if (x < m_grid.width - 1 && hasConnection(m_grid.grid[y][x + 1], LEFT)) {
+			if (m_grid.grid[y][x + 1] == UNKNOWN) possible |= RIGHT;
 			else necessary |= RIGHT;
 		}
 
 		return new PossibleConnections(necessary, possible);
 	}
 
-	private record PossibleConnections(int necessary, int possible) {}
-
 	// region ===== LOOPS
 
-	private static boolean hasNoLoops(final Grid grid, final LongList updatedPoints) {
+	private boolean hasNoLoops(final LongList updatedPoints) {
 		for (int i = 0, size = updatedPoints.size(); i < size; i++) {
 			final long point = updatedPoints.getLong(i);
 			final int x = firstIntFromLong(point);
 			final int y = secondIntFromLong(point);
 
-			if (isInLoop(grid, x, y)) return false;
+			if (isInLoop(x, y)) return false;
 		}
 
 		return true;
 	}
 
-	private static boolean isInLoop(final Grid grid, final int startX, final int startY) {
+	private boolean isInLoop(final int startX, final int startY) {
 		int x = startX;
 		int y = startY;
-		int direction = getAnyDirection(grid, x, y);
+		int direction = getAnyDirection(x, y);
 		int steps = 0;
 		while (true) {
 			steps++;
-			final int c = grid.grid[y][x];
+			final int c = m_grid.grid[y][x];
 			if (c == UNKNOWN) break;
 
 			final int dx = getDeltaX(c, direction);
@@ -292,15 +309,15 @@ public class Problem09 {
 			direction = getNextDirection(dx, dy);
 
 			if (x == startX && y == startY) {
-				return steps < grid.getTotalFillableCells();
+				return steps < m_grid.getTotalFillableCells();
 			}
 		}
 
 		return false;
 	}
 
-	private static int getAnyDirection(final Grid grid, final int x, final int y) {
-		return switch (grid.grid[y][x]) {
+	private int getAnyDirection(final int x, final int y) {
+		return switch (m_grid.grid[y][x]) {
 			case VERTICAL, BOTTOM_RIGHT, BOTTOM_LEFT -> BOTTOM;
 			case TOP_RIGHT, TOP_LEFT -> TOP;
 			case HORIZONTAL -> LEFT;
@@ -342,4 +359,8 @@ public class Problem09 {
 	}
 
 	// endregion
+
+	static void main() {
+		new Problem09().run();
+	}
 }
