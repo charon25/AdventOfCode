@@ -1,13 +1,13 @@
 package charon.aoc.template;
 
-import charon.aoc.FileUtils;
+import charon.aoc.utils.FileUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-import static charon.aoc.IterUtils.EMPTY_ARRAY;
+import static charon.aoc.utils.IterUtils.EMPTY_ARRAY;
 
 public abstract class Problem {
 
